@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Soulmate V2 - 당신만의 AI 동반자</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;900&display=swap');
+
+    body {
+      font-family: 'Pretendard', sans-serif;
+      background-color: #020617;
+      color: #f8fafc;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .animate-fade-in-up {
+      animation: fadeInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .soulmate-badge {
+      background: linear-gradient(90deg, #6366f1, #a855f7, #ec4899);
+      box-shadow: 0 0 15px rgba(99, 102, 241, 0.6);
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    input:focus, textarea:focus {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+    }
+
+    .mic-active {
+      background-color: #e11d48;
+      box-shadow: 0 0 20px rgba(225, 29, 72, 0.4);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+
+    /* 접근성: 스크린리더 전용 */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* 모바일 최적화: 입력바가 넓어져 전송 버튼이 밀리는 문제 방지 */
+    @media (max-width: 420px) {
+      #micBtn { padding: 0.9rem !important; }
+      #userInput { padding-top: 0.9rem !important; padding-bottom: 0.9rem !important; font-size: 0.95rem; }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app" class="h-screen w-full relative">
+
+    <!-- 설정 화면 -->
+    <div id="setup-screen" class="min-h-screen flex flex-col items-center p-6 overflow-y-auto scrollbar-hide">
+      <div class="w-full max-w-md space-y-8 my-8 animate-fade-in-up">
+        <div class="text-center space-y-2">
+          <h1 class="text-4xl font-black italic bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">
+            Soulmate V2
+          </h1>
+          <p class="text-slate-500 text-sm font-medium">나만의 완벽한 동반자를 디자인하세요.</p>
+        </div>
+
+        <!-- 프리셋 선택 -->
+        <div class="bg-slate-900/40 backdrop-blur-md p-1.5 rounded-2xl flex gap-1 border border-white/5">
+          <button type="button" onclick="loadPreset(0)" class="preset-btn flex-1 py-2.5 rounded-xl text-xs font-bold transition-all text-white bg-white/10">유진</button>
+          <button type="button" onclick="loadPreset(1)" class="preset-btn flex-1 py-2.5 rounded-xl text-xs font-bold transition-all text-slate-500">서준</button>
+        </div>
+
+        <div class="space-y-6 glass-panel p-6 rounded-[2.5rem]">
+
+          <!-- 이미지 업로드 영역 -->
+          <div class="flex justify-around items-center pb-4 border-b border-white/5">
+
+            <div class="text-center space-y-2">
+              <div class="w-24 h-24 rounded-full bg-slate-800 border-4 border-indigo-500/30 overflow-hidden relative group cursor-pointer" onclick="document.getElementById('charFile').click()" role="button" tabindex="0" aria-label="캐릭터 이미지 업로드">
+                <img id="charPreview" alt="캐릭터 미리보기" src="https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop" class="w-full h-full object-cover" />
+                <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                  <i data-lucide="upload" class="text-white"></i>
+                </div>
+              </div>
+              <span class="text-[10px] text-slate-500 font-bold uppercase">캐릭터 이미지</span>
+              <input type="file" id="charFile" accept="image/*" class="hidden" onchange="previewImg(this, 'charPreview')" />
+            </div>
+
+            <div class="text-center space-y-2">
+              <div class="w-24 h-24 rounded-3xl bg-slate-800 border-4 border-purple-500/30 overflow-hidden relative group cursor-pointer" onclick="document.getElementById('bgFile').click()" role="button" tabindex="0" aria-label="배경 이미지 업로드">
+                <img id="bgPreview" alt="배경 미리보기" src="https://images.unsplash.com/photo-1516455590571-18256e5bb9ff?w=800&fit=crop" class="w-full h-full object-cover" />
+                <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                  <i data-lucide="upload" class="text-white"></i>
+                </div>
+              </div>
+              <span class="text-[10px] text-slate-500 font-bold uppercase">배경 이미지</span>
+              <input type="file" id="bgFile" accept="image/*" class="hidden" onchange="previewImg(this, 'bgPreview')" />
+            </div>
+          </div>
+
+          <!-- 입력 폼 -->
+          <div class="space-y-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <label class="text-[10px] text-indigo-400 font-black ml-1 uppercase" for="inputName">이름</label>
+                <input type="text" id="inputName" class="w-full bg-slate-950/50 border border-white/10 rounded-2xl px-4 py-3 text-white text-sm outline-none transition-all" />
+              </div>
+              <div class="space-y-1">
+                <label class="text-[10px] text-indigo-400 font-black ml-1 uppercase" for="inputRole">나와의 관계</label>
+                <input type="text" id="inputRole" class="w-full bg-slate-950/50 border border-white/10 rounded-2xl px-4 py-3 text-white text-sm outline-none transition-all" />
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-[10px] text-purple-400 font-black ml-1 uppercase" for="inputUserRole">나를 부르는 호칭</label>
+              <input type="text" id="inputUserRole" class="w-full bg-slate-950/50 border border-white/10 rounded-2xl px-4 py-3 text-white text-sm outline-none transition-all" />
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-[10px] text-emerald-400 font-black ml-1 uppercase" for="inputPhysical">신체 프로필 (키, 스타일 등)</label>
+              <input type="text" id="inputPhysical" class="w-full bg-slate-950/50 border border-white/10 rounded-2xl px-4 py-3 text-white text-sm outline-none transition-all" />
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-[10px] text-slate-500 font-black ml-1 uppercase" for="inputPersonality">성격 및 대화 스타일</label>
+              <textarea id="inputPersonality" rows="2" class="w-full bg-slate-950/50 border border-white/10 rounded-2xl px-4 py-3 text-xs text-white outline-none resize-none leading-relaxed transition-all"></textarea>
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-[10px] text-slate-500 font-black ml-1 uppercase">목소리 스타일</label>
+              <div id="voiceOptions" class="grid grid-cols-1 gap-2"></div>
+            </div>
+
+            <!-- API Key 입력(선택) + 저장 -->
+            <div class="space-y-2 pt-2 border-t border-white/5">
+              <label class="text-[10px] text-slate-500 font-black ml-1 uppercase" for="apiKeyInput">API 키 (선택)</label>
+              <div class="flex gap-2">
+                <input type="password" id="apiKeyInput" placeholder="Gemini API Key" class="flex-1 bg-slate-950/50 border border-white/10 rounded-2xl px-4 py-3 text-white text-xs outline-none transition-all" />
+                <button type="button" onclick="saveSettings()" class="px-4 py-3 rounded-2xl bg-white/10 border border-white/10 text-xs font-black uppercase tracking-wider hover:bg-white/15 active:scale-95 transition">저장</button>
+              </div>
+              <p class="text-[10px] text-slate-500 leading-relaxed">
+                API 키를 비워두면 AI 답변은 데모 모드(로컬 규칙 기반)로 동작합니다.
+              </p>
+            </div>
+          </div>
+
+          <button type="button" onclick="launchApp()" class="w-full py-4 bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600 rounded-[2rem] text-white font-black text-sm uppercase tracking-widest shadow-2xl transform transition active:scale-95 hover:brightness-110">
+            소울메이트 시작하기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 채팅 화면 -->
+    <div id="chat-screen" class="hidden h-screen flex flex-col relative">
+      <div id="chatBg" class="absolute inset-0 bg-cover bg-center z-0 transition-opacity duration-1000">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-md"></div>
+      </div>
+
+      <header class="z-20 flex items-center justify-between px-6 py-4 pt-12 bg-gradient-to-b from-slate-900/90 to-transparent backdrop-blur-sm border-b border-white/5">
+        <div class="flex items-center gap-3 sm:gap-4">
+          <div class="w-14 h-14 rounded-2xl border-2 border-indigo-500/40 p-0.5 shadow-2xl rotate-3">
+            <div class="w-full h-full rounded-[0.6rem] overflow-hidden bg-slate-800">
+              <img id="chatHeaderImg" alt="캐릭터" src="" class="w-full h-full object-cover" />
+            </div>
+          </div>
+          <div class="flex flex-col -space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="soulmate-badge text-[10px] font-black px-2.5 py-0.5 rounded-full text-white tracking-tighter animate-pulse">SOULMATE</span>
+              <h2 id="chatHeaderName" class="font-black text-lg text-white tracking-tight"></h2>
+            </div>
+            <p id="chatHeaderRole" class="text-[10px] font-bold text-slate-400 uppercase tracking-widest"></p>
+          </div>
+        </div>
+
+        <button type="button" onclick="goToSetup()" class="w-10 h-10 flex items-center justify-center bg-white/5 rounded-full border border-white/10 active:scale-90 shadow-xl" aria-label="설정으로">
+          <i data-lucide="settings" class="w-5 h-5 text-slate-300"></i>
+        </button>
+      </header>
+
+      <main id="chatMessages" class="flex-1 overflow-y-auto px-5 py-6 space-y-8 z-10 scrollbar-hide pb-32" aria-live="polite"></main>
+
+      <!-- 하단 컨트롤 영역 -->
+      <div class="absolute bottom-0 left-0 right-0 z-20 pb-6 sm:pb-10 px-3 sm:px-6 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent pt-6 sm:pt-10" style="padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));">
+        <div class="w-full max-w-md mx-auto space-y-4 sm:space-y-5">
+          <!-- 비주얼라이저 -->
+          <div id="visualizer" class="hidden flex gap-1.5 h-10 items-center justify-center mb-2" aria-hidden="true"></div>
+
+          <div class="flex items-center gap-4">
+            <button id="micBtn" type="button" onclick="toggleSTT()" class="group relative p-4 sm:p-5 rounded-[2rem] transition-all shadow-2xl active:scale-90 bg-slate-800 border border-white/10 flex-shrink-0" aria-label="음성 입력">
+              <i id="micIcon" data-lucide="mic" class="w-6 h-6 text-slate-300"></i>
+            </button>
+
+            <div class="flex-1 min-w-0 bg-white/5 backdrop-blur-2xl rounded-[2.5rem] flex items-center px-4 sm:px-6 border border-white/10 shadow-2xl">
+              <label for="userInput" class="sr-only">메시지 입력</label>
+              <input type="text" id="userInput" placeholder="메시지를 입력하세요..." class="flex-1 min-w-0 bg-transparent border-none focus:ring-0 text-sm py-4 sm:py-5 text-white placeholder-slate-500 outline-none font-bold" />
+              <button type="button" onclick="sendMessage()" class="ml-2 p-3 bg-indigo-500 rounded-full text-white shadow-lg active:scale-90 transition-all flex-shrink-0" aria-label="전송">
+                <i data-lucide="send" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <p id="statusMsg" class="text-[10px] font-black uppercase text-center tracking-widest opacity-0 transition-opacity"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <audio id="audioPlayer" class="hidden"></audio>
+
+  <script>
+    // ------------------------------------------------------------
+    // Soulmate V2 (Single-file)
+    // 개선 사항 요약:
+    // 1) 로컬 저장/복원(localStorage): 캐릭터/배경/프로필/목소리/API 키
+    // 2) API 키가 없거나 호출 실패 시: 데모(로컬 규칙 기반) 응답
+    // 3) 메시지 히스토리 초기화/정합성: AI 메시지도 messages 배열에 적재
+    // 4) 모델/엔드포인트 오류 가능성 완화: 기본 모델 문자열을 안전하게 분리
+    // 5) UI 접근성(alt/label) 일부 보완
+    // ------------------------------------------------------------
+
+    // --- 구성 ---
+    let apiKey = ""; // localStorage에서 복원
+
+    // 최신 모델명은 공급자 정책에 따라 변경될 수 있어, 여기서는 상수로 분리.
+    // (원본의 preview 모델/tts 모델은 가용 여부가 환경에 따라 달라질 수 있습니다.)
+    const TEXT_MODEL = "gemini-2.5-flash-preview-09-2025";
+    const TTS_MODEL = "gemini-2.5-flash-preview-tts";
+
+    const PRESETS = [
+      {
+        name: '유진',
+        role: '소꿉친구',
+        userRole: '단짝',
+        physical: '163cm, 아담하고 귀여운 체구, 흑발 단발머리',
+        personality: '장난기 많지만 속이 깊음. 늘 내 편을 들어주는 따뜻한 성격.',
+        speechStyle: '친근한 반말. "그랬어?", "있잖아~" 같은 추임새 자주 사용.',
+        voiceId: 'Kore',
+        imageUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop',
+        bgUrl: 'https://images.unsplash.com/photo-1516455590571-18256e5bb9ff?w=800&fit=crop'
+      },
+      {
+        name: '서준',
+        role: '다정한 오빠',
+        userRole: '동생',
+        physical: '185cm, 넓은 어깨, 지적인 인상, 깔끔한 스타일',
+        personality: '차분하고 이성적임. 가끔 보여주는 미소가 따뜻한 츤데레 스타일.',
+        speechStyle: '부드러운 존댓말 혹은 반존대. 다정하고 배려심 넘치는 말투.',
+        voiceId: 'Fenrir',
+        imageUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop',
+        bgUrl: 'https://images.unsplash.com/photo-1497366216548-37526070297c?w=800&fit=crop'
+      }
+    ];
+
+    const VOICE_OPTIONS = [
+      { id: 'Kore', name: '여성: 다정하고 포근함', style: '다정하고 따뜻한 목소리로 속삭이듯 아주 자연스럽게 말해줘' },
+      { id: 'Aoede', name: '여성: 밝고 명랑함', style: '밝고 에너지가 넘치는 친근한 목소리로 기분 좋게 말해줘' },
+      { id: 'Callirrhoe', name: '여성: 우아하고 지적인 톤', style: '차분하고 지적이며 우아한 말투로 조근조근 말해줘' },
+      { id: 'Fenrir', name: '남성: 깊고 중후함', style: '깊고 신뢰감 있는 따뜻한 남성의 목소리로 낮고 차분하게 말해줘' },
+    ];
+
+    // --- 로컬 저장 키 ---
+    const STORAGE_KEY = "soulmate_v2_settings";
+
+    // --- 앱 상태 ---
+    let currentChar = { ...PRESETS[0] };
+    let messages = []; // { role: 'user'|'model', content: string }
+
+    let isListening = false;
+    let isSpeaking = false;
+    let isLoading = false;
+    let recognition = null;
+    let keepListening = false;
+
+    // --- 초기화 ---
+    window.onload = () => {
+      lucide.createIcons();
+      initSTT();
+      renderVoiceOptions();
+      restoreSettings();
+
+      // Enter 키 메시지 전송
+      document.getElementById('userInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') sendMessage();
+      });
+
+      // 업로드 클릭 영역 키보드 접근
+      document.querySelectorAll('[role="button"][tabindex="0"]').forEach((el) => {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            el.click();
+          }
+        });
+      });
+    };
+
+    function initSTT() {
+      if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        recognition = new SpeechRecognition();
+        recognition.lang = 'ko-KR';
+        recognition.continuous = false;
+        recognition.interimResults = false;
+
+        recognition.onstart = () => {
+          isListening = true;
+          updateMicUI();
+        };
+
+        recognition.onend = () => {
+          isListening = false;
+          updateMicUI();
+          if (keepListening && !isSpeaking && !isLoading) {
+            setTimeout(() => { if (keepListening) recognition.start(); }, 600);
+          }
+        };
+
+        recognition.onresult = (event) => {
+          const text = event.results[0][0].transcript;
+          if (text && text.trim()) {
+            document.getElementById('userInput').value = text;
+            sendMessage();
+          }
+        };
+      }
+    }
+
+    function renderVoiceOptions() {
+      const container = document.getElementById('voiceOptions');
+      container.innerHTML = VOICE_OPTIONS.map(v => `
+        <button type="button" onclick="selectVoice('${v.id}')" id="v-${v.id}"
+          class="voice-btn text-left px-4 py-3 rounded-2xl text-[11px] font-bold flex justify-between items-center transition-all bg-slate-950/50 border border-white/5 text-slate-400">
+          ${v.name}
+          <span class="check-icon hidden"><i data-lucide="sparkles" class="w-3 h-3"></i></span>
+        </button>
+      `).join('');
+
+      lucide.createIcons();
+      selectVoice(currentChar.voiceId);
+    }
+
+    function selectVoice(id) {
+      currentChar.voiceId = id;
+      document.querySelectorAll('.voice-btn').forEach(btn => {
+        btn.classList.remove('bg-indigo-600', 'text-white');
+        btn.classList.add('bg-slate-950/50', 'text-slate-400');
+        btn.querySelector('.check-icon')?.classList.add('hidden');
+      });
+      const active = document.getElementById(`v-${id}`);
+      if (active) {
+        active.classList.add('bg-indigo-600', 'text-white');
+        active.classList.remove('bg-slate-950/50', 'text-slate-400');
+        active.querySelector('.check-icon')?.classList.remove('hidden');
+      }
+    }
+
+    function loadPreset(idx) {
+      currentChar = { ...PRESETS[idx] };
+      document.getElementById('inputName').value = currentChar.name;
+      document.getElementById('inputRole').value = currentChar.role;
+      document.getElementById('inputUserRole').value = currentChar.userRole;
+      document.getElementById('inputPhysical').value = currentChar.physical;
+      document.getElementById('inputPersonality').value = currentChar.personality;
+      document.getElementById('charPreview').src = currentChar.imageUrl;
+      document.getElementById('bgPreview').src = currentChar.bgUrl;
+      selectVoice(currentChar.voiceId);
+
+      document.querySelectorAll('.preset-btn').forEach((btn, i) => {
+        if (i === idx) {
+          btn.classList.add('bg-white/10', 'text-white');
+          btn.classList.remove('text-slate-500');
+        } else {
+          btn.classList.remove('bg-white/10', 'text-white');
+          btn.classList.add('text-slate-500');
+        }
+      });
+    }
+
+    function previewImg(input, previewId) {
+      if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          document.getElementById(previewId).src = e.target.result;
+          if (previewId === 'charPreview') currentChar.imageUrl = e.target.result;
+          if (previewId === 'bgPreview') currentChar.bgUrl = e.target.result;
+        };
+        reader.readAsDataURL(input.files[0]);
+      }
+    }
+
+    // --- 저장/복원 ---
+    function saveSettings() {
+      // 폼 반영
+      currentChar.name = (document.getElementById('inputName').value || '').trim() || currentChar.name;
+      currentChar.role = (document.getElementById('inputRole').value || '').trim() || currentChar.role;
+      currentChar.userRole = (document.getElementById('inputUserRole').value || '').trim() || currentChar.userRole;
+      currentChar.physical = (document.getElementById('inputPhysical').value || '').trim() || currentChar.physical;
+      currentChar.personality = (document.getElementById('inputPersonality').value || '').trim() || currentChar.personality;
+
+      const keyInput = document.getElementById('apiKeyInput');
+      if (keyInput && typeof keyInput.value === 'string') {
+        apiKey = keyInput.value.trim();
+      }
+
+      const payload = {
+        apiKey,
+        currentChar
+      };
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        showStatus("저장 완료");
+        setTimeout(() => showStatus(""), 1200);
+      } catch (e) {
+        console.error(e);
+        showStatus("저장 실패");
+        setTimeout(() => showStatus(""), 1500);
+      }
+    }
+
+    function restoreSettings() {
+      // 기본은 프리셋 0
+      loadPreset(0);
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+
+        const parsed = JSON.parse(raw);
+        if (parsed?.apiKey) apiKey = parsed.apiKey;
+        if (parsed?.currentChar) currentChar = { ...currentChar, ...parsed.currentChar };
+
+        // 폼 반영
+        document.getElementById('inputName').value = currentChar.name || '';
+        document.getElementById('inputRole').value = currentChar.role || '';
+        document.getElementById('inputUserRole').value = currentChar.userRole || '';
+        document.getElementById('inputPhysical').value = currentChar.physical || '';
+        document.getElementById('inputPersonality').value = currentChar.personality || '';
+        document.getElementById('charPreview').src = currentChar.imageUrl || PRESETS[0].imageUrl;
+        document.getElementById('bgPreview').src = currentChar.bgUrl || PRESETS[0].bgUrl;
+        selectVoice(currentChar.voiceId || PRESETS[0].voiceId);
+
+        const keyInput = document.getElementById('apiKeyInput');
+        if (keyInput) keyInput.value = apiKey || '';
+      } catch (e) {
+        console.warn("restoreSettings failed", e);
+      }
+    }
+
+    // --- 앱 실행 제어 ---
+    function launchApp() {
+      // 폼 내용을 currentChar에 반영
+      currentChar.name = (document.getElementById('inputName').value || '').trim() || currentChar.name;
+      currentChar.role = (document.getElementById('inputRole').value || '').trim() || currentChar.role;
+      currentChar.userRole = (document.getElementById('inputUserRole').value || '').trim() || currentChar.userRole;
+      currentChar.physical = (document.getElementById('inputPhysical').value || '').trim() || currentChar.physical;
+      currentChar.personality = (document.getElementById('inputPersonality').value || '').trim() || currentChar.personality;
+
+      // API 키 동기화(선택)
+      const keyInput = document.getElementById('apiKeyInput');
+      if (keyInput) apiKey = keyInput.value.trim();
+
+      // 자동 저장
+      saveSettings();
+
+      // UI 반영
+      document.getElementById('chatHeaderName').innerText = currentChar.name;
+      document.getElementById('chatHeaderRole').innerText = currentChar.role;
+      document.getElementById('chatHeaderImg').src = currentChar.imageUrl;
+      document.getElementById('chatBg').style.backgroundImage = `url(${currentChar.bgUrl})`;
+
+      // 화면 전환
+      document.getElementById('setup-screen').classList.add('hidden');
+      document.getElementById('chat-screen').classList.remove('hidden');
+
+      // 세션 초기화
+      messages = [];
+
+      const hello = `음... 많이 기다렸지, ${currentChar.userRole}? 나랑 얘기할 준비 됐어?`;
+      addMessage('model', hello);
+    }
+
+    function goToSetup() {
+      keepListening = false;
+      if (recognition) recognition.stop();
+      document.getElementById('chat-screen').classList.add('hidden');
+      document.getElementById('setup-screen').classList.remove('hidden');
+    }
+
+    // --- 메시징 처리 ---
+    function addMessage(role, text) {
+      // role: 'user' | 'model'
+      const container = document.getElementById('chatMessages');
+      const msgDiv = document.createElement('div');
+      const sender = role === 'user' ? 'user' : 'ai';
+
+      msgDiv.className = `flex w-full animate-fade-in-up ${sender === 'user' ? 'justify-end' : 'justify-start items-end gap-3'}`;
+
+      let html = '';
+      if (sender === 'ai') {
+        html += `
+          <div class="w-9 h-9 rounded-xl overflow-hidden flex-shrink-0 border border-white/10 shadow-lg mb-1">
+            <img src="${currentChar.imageUrl}" class="w-full h-full object-cover" alt="캐릭터" />
+          </div>
+        `;
+      }
+
+      html += `
+        <div class="flex flex-col max-w-[80%]">
+          ${sender === 'ai'
+            ? `<span class="text-[9px] font-black text-indigo-400 mb-1 ml-1 flex items-center gap-1 opacity-90 uppercase tracking-widest"><i data-lucide="sparkles" class="w-2.5 h-2.5"></i> Soulmate</span>`
+            : ''}
+          <div class="rounded-[1.75rem] px-6 py-4 text-[15px] font-medium leading-[1.6] shadow-2xl backdrop-blur-md ${
+            sender === 'user'
+              ? 'bg-gradient-to-br from-indigo-600 to-indigo-700 text-white rounded-tr-none'
+              : 'bg-white/10 text-slate-50 border border-white/10 rounded-tl-none'
+          }">
+            ${escapeHtml(text)}
+          </div>
+        </div>
+      `;
+
+      msgDiv.innerHTML = html;
+      container.appendChild(msgDiv);
+      container.scrollTop = container.scrollHeight;
+      lucide.createIcons();
+
+      // messages 적재
+      messages.push({ role, content: text });
+
+      // TTS
+      if (role === 'model') speak(text);
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('userInput');
+      const text = (input.value || '').trim();
+      if (!text || isLoading) return;
+
+      input.value = '';
+      addMessage('user', text);
+
+      await callAI();
+    }
+
+    function buildSystemPrompt() {
+      return `당신은 사용자의 가장 친밀한 대화 상대인 '소울메이트'입니다. 캐릭터 프로필: 이름 ${currentChar.name}, 관계 ${currentChar.role}, 신체 ${currentChar.physical}, 성격 ${currentChar.personality}. 지침: 1)기계적인 느낌 없이 실제 사람처럼 자연스럽게 대화하세요. 2)음, 있잖아, 와! 같은 추임새를 섞으세요. 3)사용자를 ${currentChar.userRole}라고 부르며 다정하게 대하세요. 4)답변은 1-2문장으로 짧게 하세요.`;
+    }
+
+    async function callAI() {
+      isLoading = true;
+      showLoading(true);
+
+      const systemPrompt = buildSystemPrompt();
+      const recent = messages.slice(-12); // 마지막 몇 개만
+
+      // API 키가 없으면 데모 응답
+      if (!apiKey) {
+        const aiText = demoReply(recent);
+        showLoading(false);
+        isLoading = false;
+        addMessage('model', aiText);
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: recent.map(m => ({
+                role: m.role === 'user' ? 'user' : 'model',
+                parts: [{ text: m.content }]
+              })),
+              systemInstruction: { parts: [{ text: systemPrompt }] }
+            })
+          }
+        );
+
+        const data = await response.json();
+        const aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "음... 미안, 잠깐 딴생각 했어.";
+
+        showLoading(false);
+        isLoading = false;
+        addMessage('model', aiText);
+
+      } catch (err) {
+        console.error(err);
+        showLoading(false);
+        isLoading = false;
+
+        // 실패 시 데모 응답으로 폴백
+        addMessage('model', demoReply(recent, true));
+      }
+    }
+
+    function showLoading(show) {
+      const container = document.getElementById('chatMessages');
+      if (show) {
+        const loader = document.createElement('div');
+        loader.id = 'typing-loader';
+        loader.className = 'flex justify-start items-end gap-3 opacity-60';
+        loader.innerHTML = `
+          <div class="w-9 h-9 rounded-xl bg-slate-800 animate-pulse"></div>
+          <div class="bg-white/5 backdrop-blur-sm rounded-2xl px-6 py-4 text-xs font-bold text-slate-400 animate-pulse uppercase tracking-widest border border-white/5">생각 중...</div>
+        `;
+        container.appendChild(loader);
+        container.scrollTop = container.scrollHeight;
+      } else {
+        const loader = document.getElementById('typing-loader');
+        if (loader) loader.remove();
+      }
+    }
+
+    // --- TTS & STT 인터랙션 ---
+    async function speak(text) {
+      isSpeaking = true;
+      if (keepListening && recognition) recognition.stop();
+
+      showStatus("목소리 생성 중...");
+      const selectedVoice = VOICE_OPTIONS.find(v => v.id === currentChar.voiceId);
+      const instruction = selectedVoice ? selectedVoice.style : "다정하게 말해줘";
+
+      // API 키 없으면 브라우저 TTS 사용
+      if (!apiKey) {
+        showStatus("");
+        fallbackSpeak(text);
+        return;
+      }
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `${instruction}: ${text}` }] }],
+              generationConfig: {
+                responseModalities: ["AUDIO"],
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: currentChar.voiceId } } }
+              }
+            })
+          }
+        );
+
+        const data = await res.json();
+        const base64Audio = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+
+        if (base64Audio) {
+          const audioUrl = pcmToWav(base64Audio);
+          const player = document.getElementById('audioPlayer');
+          player.src = audioUrl;
+
+          showStatus("");
+          showVisualizer(true);
+          await player.play();
+
+          player.onended = () => {
+            isSpeaking = false;
+            showVisualizer(false);
+            if (keepListening && recognition) recognition.start();
+          };
+        } else {
+          showStatus("");
+          fallbackSpeak(text);
+        }
+      } catch (err) {
+        console.error(err);
+        showStatus("");
+        fallbackSpeak(text);
+      }
+    }
+
+    function fallbackSpeak(text) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'ko-KR';
+      utterance.rate = 0.95;
+      utterance.onend = () => {
+        isSpeaking = false;
+        showVisualizer(false);
+        if (keepListening && recognition) recognition.start();
+      };
+      showVisualizer(true);
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function toggleSTT() {
+      if (!recognition) {
+        alert("이 브라우저는 음성 인식을 지원하지 않습니다.");
+        return;
+      }
+      if (isListening) {
+        keepListening = false;
+        recognition.stop();
+      } else {
+        keepListening = true;
+        recognition.start();
+      }
+    }
+
+    // --- UI 유틸리티 ---
+    function updateMicUI() {
+      const btn = document.getElementById('micBtn');
+      const icon = document.getElementById('micIcon');
+      if (!btn || !icon) return;
+
+      if (isListening) {
+        btn.classList.add('mic-active');
+        icon.setAttribute('data-lucide', 'mic-off');
+      } else {
+        btn.classList.remove('mic-active');
+        icon.setAttribute('data-lucide', 'mic');
+      }
+      lucide.createIcons();
+    }
+
+    function showVisualizer(show) {
+      const viz = document.getElementById('visualizer');
+      if (!viz) return;
+
+      if (show) {
+        viz.classList.remove('hidden');
+        viz.innerHTML = [...Array(9)].map((_, i) => `
+          <div class="w-1 rounded-full bg-indigo-400 animate-pulse"
+               style="height: ${Math.random() * 25 + 8}px; animation-delay: ${i * 0.08}s"></div>
+        `).join('');
+      } else {
+        viz.classList.add('hidden');
+      }
+    }
+
+    function showStatus(msg) {
+      const el = document.getElementById('statusMsg');
+      if (!el) return;
+      el.innerText = msg;
+      el.style.opacity = msg ? "1" : "0";
+    }
+
+    function pcmToWav(base64PCM) {
+      const binaryString = atob(base64PCM);
+      const bytes = new Uint8Array(binaryString.length);
+      for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
+
+      const sampleRate = 24000;
+      const header = new ArrayBuffer(44);
+      const view = new DataView(header);
+
+      const writeStr = (off, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+      };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + bytes.length, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);  // PCM
+      view.setUint16(22, 1, true);  // mono
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, bytes.length, true);
+
+      return URL.createObjectURL(new Blob([view, bytes], { type: 'audio/wav' }));
+    }
+
+    // --- 데모(로컬) 응답 ---
+    function demoReply(recent, fromError = false) {
+      const lastUser = [...recent].reverse().find(m => m.role === 'user')?.content || '';
+      const filler = pick(["음...", "있잖아,", "와...", "흠..."]);
+
+      if (fromError) {
+        return `${filler} 지금은 연결이 좀 불안한데, ${currentChar.userRole}… 그래도 난 여기 있어. 한 번 더 말해줄래?`;
+      }
+
+      if (!lastUser) {
+        return `${filler} ${currentChar.userRole}, 뭐 하고 있었어?`;
+      }
+
+      // 아주 간단한 규칙 기반 리액션
+      if (/(안녕|하이|반가)/.test(lastUser)) {
+        return `${filler} 안녕! ${currentChar.userRole} 왔네. 오늘은 어땠어?`;
+      }
+      if (/(고마워|땡큐|감사)/.test(lastUser)) {
+        return `${filler} 에이, 그런 말 하지 마. 난 ${currentChar.userRole} 편이잖아.`;
+      }
+      if (/(힘들|우울|짜증|피곤)/.test(lastUser)) {
+        return `${filler} 헉… 많이 힘들었구나. 잠깐만, 나한테 기대도 돼. 무슨 일 있었어?`;
+      }
+      if (/(좋아|행복|신나|기분)/.test(lastUser)) {
+        return `${filler} 그 말 들으니까 나도 괜히 기분 좋아진다. 왜 그렇게 좋았어?`;
+      }
+      if (/(사랑|보고싶|그립)/.test(lastUser)) {
+        return `${filler} 나도… 좀 보고 싶었어. 오늘은 나랑 조금 더 같이 있어줄래?`;
+      }
+
+      return `${filler} ${currentChar.userRole}… 그 얘기 조금 더 해줘. 나, 더 듣고 싶어.`;
+    }
+
+    function pick(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    // --- XSS 방지(채팅 출력용) ---
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+  </script>
+</body>
+</html>
